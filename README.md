@@ -1,5 +1,9 @@
 # BuildAPlugin
 
+<p align="center">
+  <img src="assets/buildaplugin-logo.png" width="180" alt="BuildAPlugin logo">
+</p>
+
 BuildAPlugin is a plugin-first API workspace for macOS. Create requests, save
 collections, inspect responses, and extend the interface and workflow with
 JavaScript plugins.
