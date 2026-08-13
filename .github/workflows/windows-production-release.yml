@@ -1,0 +1,46 @@
+name: Windows production release
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rating_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - name: Test
+        run: flutter test --dart-define=ENFORCE_BETA_EXPIRY=false
+      - name: Build production Windows app
+        run: flutter build windows --release --dart-define=ENFORCE_BETA_EXPIRY=false
+      - name: Complete runtime bundle and launch test
+        shell: pwsh
+        run: |
+          $releaseDir = 'build\windows\x64\runner\Release'
+          $bridge = Get-ChildItem 'build\windows\x64' -Filter quickjs_c_bridge.dll -Recurse | Select-Object -First 1
+          if (-not $bridge) { throw 'quickjs_c_bridge.dll was not built' }
+          Copy-Item $bridge.FullName "$releaseDir\quickjs_c_bridge.dll" -Force
+          $exe = "$releaseDir\build_a_plugin.exe"
+          if (-not (Test-Path $exe)) { throw 'Windows executable is missing' }
+          $process = Start-Process $exe -WorkingDirectory $releaseDir -PassThru
+          Start-Sleep -Seconds 12
+          if ($process.HasExited) { throw "Packaged app exited with $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+          Compress-Archive -Path "$releaseDir\*" -DestinationPath BuildAPlugin-Windows-x64-1.0.0-build6.zip -Force
+          Get-FileHash BuildAPlugin-Windows-x64-1.0.0-build6.zip -Algorithm SHA256 | Format-List | Out-File windows-build-report.txt
+          "ENFORCE_BETA_EXPIRY=false`nPACKAGED_LAUNCH_TEST=passed" | Add-Content windows-build-report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BuildAPlugin-Windows-production-build6
+          path: |
+            rating_app/BuildAPlugin-Windows-x64-1.0.0-build6.zip
+            rating_app/windows-build-report.txt
+          retention-days: 1
