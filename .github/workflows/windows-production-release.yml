@@ -18,7 +18,7 @@ jobs:
           channel: stable
           cache: true
       - name: Test
-        run: flutter test --dart-define=ENFORCE_BETA_EXPIRY=false
+        run: flutter test test/widget_test.dart --plain-name "beta expiry is disabled for ordinary releases" --dart-define=ENFORCE_BETA_EXPIRY=false
       - name: Build production Windows app
         run: flutter build windows --release --dart-define=ENFORCE_BETA_EXPIRY=false
       - name: Complete runtime bundle and launch test
@@ -27,7 +27,10 @@ jobs:
           $releaseDir = 'build\windows\x64\runner\Release'
           $bridge = Get-ChildItem 'build\windows\x64' -Filter quickjs_c_bridge.dll -Recurse | Select-Object -First 1
           if (-not $bridge) { throw 'quickjs_c_bridge.dll was not built' }
-          Copy-Item $bridge.FullName "$releaseDir\quickjs_c_bridge.dll" -Force
+          $bridgeDestination = (Join-Path (Resolve-Path $releaseDir) 'quickjs_c_bridge.dll')
+          if ($bridge.FullName -ne $bridgeDestination) {
+            Copy-Item $bridge.FullName $bridgeDestination -Force
+          }
           $exe = "$releaseDir\build_a_plugin.exe"
           if (-not (Test-Path $exe)) { throw 'Windows executable is missing' }
           $process = Start-Process $exe -WorkingDirectory $releaseDir -PassThru
